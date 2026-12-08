@@ -1,0 +1,14 @@
+.email-action-page{min-height:100vh;display:grid;place-items:center;padding:1.5rem;background:#101015;color:#f7f7fa;font-family:system-ui,sans-serif}
+.email-action-card{width:min(100%,29rem);padding:2rem;border:1px solid #383442;border-radius:1rem;background:#1b1922}
+.email-action-brand{color:#c9a5ff;font-weight:700;letter-spacing:.12em;text-decoration:none}
+.email-action-card h1{margin:1.5rem 0 .75rem;font-size:1.8rem}
+.email-action-card p{color:#d8d4df;line-height:1.5}
+.email-action-card label{display:block;margin:1rem 0;font-weight:600}
+.email-action-card input{display:block;width:100%;box-sizing:border-box;margin-top:.45rem;padding:.8rem;border:1px solid #777080;border-radius:.5rem;background:#111017;color:white;font:inherit}
+.email-action-card button{width:100%;padding:.85rem;border:0;border-radius:.5rem;background:#bd93ff;color:#181220;font:inherit;font-weight:700;cursor:pointer}
+.email-action-card button:disabled{opacity:.6;cursor:wait}
+.email-action-card :focus-visible{outline:3px solid #e1c6ff;outline-offset:3px}
+.email-action-home{display:inline-block;margin-top:1.5rem;color:#dbc7ff}
+.email-action-card button.account-secondary{margin-top:.75rem;background:#40384a;color:#fff}
+.account-switches{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1rem}
+.email-action-card .account-switches button{width:auto;padding:.25rem 0;background:none;color:#dbc7ff;text-decoration:underline;font-weight:400}

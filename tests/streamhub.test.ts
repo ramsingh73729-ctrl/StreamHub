@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {videos,filterVideos} from '../lib/streamhub/data';
+test('demo data has unique ids and can be searched and filtered',()=>{assert.ok(videos.length>=20);assert.equal(new Set(videos.map(v=>v.id)).size,videos.length);assert.equal(filterVideos('quiet sounds','Music',[],false,[])[0].id,'demo-1');assert.equal(filterVideos('','Gaming',[],false,[]).length,2)});
+test('hidden and saved filters are applied together',()=>{assert.deepEqual(filterVideos('','All',[],true,['demo-2']).map(v=>v.id),['demo-2']);assert.equal(filterVideos('','All',['demo-2'],true,['demo-2']).length,0)});
