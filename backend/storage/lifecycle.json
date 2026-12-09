@@ -1,0 +1,16 @@
+{
+  "Rules": [
+    {
+      "ID": "abort-abandoned-quarantine-multipart-uploads",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "quarantine/" },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+    },
+    {
+      "ID": "expire-explicitly-approved-quarantine-objects",
+      "Status": "Enabled",
+      "Filter": { "And": { "Prefix": "quarantine/", "Tags": [{ "Key": "streamhub-cleanup", "Value": "eligible" }] } },
+      "Expiration": { "Days": 180 }
+    }
+  ]
+}

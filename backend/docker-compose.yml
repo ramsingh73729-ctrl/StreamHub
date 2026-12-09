@@ -1,0 +1,83 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://streamhub:streamhub@postgres:5432/streamhub?schema=public
+      REDIS_URL: redis://redis:6379
+      SMTP_HOST: mailpit
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:9000
+      S3_ACCESS_KEY_ID: streamhub-local
+      S3_SECRET_ACCESS_KEY: streamhub-local-secret-change-this
+      S3_BUCKET: streamhub-quarantine
+      APP_ORIGIN: http://localhost:5173
+      API_ORIGIN: http://localhost:3001
+    ports: ['127.0.0.1:3001:3000']
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+    init: true
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: streamhub
+      POSTGRES_PASSWORD: streamhub
+      POSTGRES_DB: streamhub
+    ports: ['127.0.0.1:5432:5432']
+    volumes: ['postgres_data:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U streamhub -d streamhub']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    ports: ['127.0.0.1:6379:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports: ['127.0.0.1:1025:1025', '127.0.0.1:8025:8025']
+  minio:
+    image: minio/minio:RELEASE.2025-02-07T23-21-09Z
+    command: server /data --console-address ':9001'
+    environment:
+      MINIO_ROOT_USER: streamhub-local
+      MINIO_ROOT_PASSWORD: streamhub-local-secret-change-this
+    ports: ['127.0.0.1:9000:9000', '127.0.0.1:9001:9001']
+    volumes: ['minio_data:/data']
+  storage-init:
+    image: amazon/aws-cli:2.27.41
+    depends_on:
+      minio:
+        condition: service_started
+    environment:
+      AWS_ACCESS_KEY_ID: streamhub-local
+      AWS_SECRET_ACCESS_KEY: streamhub-local-secret-change-this
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ['/bin/sh', '/config/init-minio.sh']
+    volumes:
+      - ./storage:/config:ro
+    restart: 'no'
+  frontend:
+    build:
+      context: ..
+      dockerfile: Dockerfile.streamhub-dev
+    environment:
+      STREAMHUB_API_ORIGIN: http://api:3000
+      HOST: 0.0.0.0
+    ports: ['127.0.0.1:5173:5173']
+    depends_on:
+      api:
+        condition: service_started
+volumes:
+  postgres_data:
+  minio_data:
