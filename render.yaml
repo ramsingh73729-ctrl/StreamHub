@@ -33,7 +33,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: MAIL_TRANSPORT
-        value: brevo
+        value: mailjet
       - key: UPLOAD_MAX_BYTES
         value: "50000000"
       - key: ACCESS_TOKEN_SECRET
@@ -46,7 +46,9 @@ services:
         sync: false
       - key: REDIS_URL
         sync: false
-      - key: BREVO_API_KEY
+      - key: MAILJET_API_KEY
+        sync: false
+      - key: MAILJET_API_SECRET
         sync: false
       - key: SMTP_FROM
         sync: false

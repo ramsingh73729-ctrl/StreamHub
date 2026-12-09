@@ -20,6 +20,28 @@ export function createMailSender(config: AppConfig, send: typeof fetch = fetch) 
    close() {},
   };
  }
+ if (config.MAIL_TRANSPORT === 'mailjet') {
+  if (!config.MAILJET_API_KEY || !config.MAILJET_API_SECRET) throw new Error('Mailjet transport is not configured');
+  const auth = Buffer.from(config.MAILJET_API_KEY + ':' + config.MAILJET_API_SECRET).toString('base64');
+  return {
+   async sendMail(to: string, subject: string, text: string): Promise<void> {
+    const response = await send('https://api.mailjet.com/v3.1/send', {
+     method:'POST', redirect:'error', signal:AbortSignal.timeout(10_000),
+     headers:{authorization:'Basic '+auth, 'content-type':'application/json', accept:'application/json'},
+     body:JSON.stringify({Messages:[{From:{Email:config.SMTP_FROM,Name:'StreamHub'},To:[{Email:to}],Subject:subject,TextPart:text}]}),
+    });
+    if (!response.ok) {
+     await response.body?.cancel();
+     throw new Error('Email provider returned status ' + response.status);
+    }
+    const payload = await response.json().catch(() => null) as {Messages?: Array<{Status?:string}>}|null;
+    if (!Array.isArray(payload?.Messages) || payload.Messages.length !== 1 || payload.Messages[0]?.Status !== 'success') {
+     throw new Error('Email provider did not accept the message');
+    }
+   },
+   close() {},
+  };
+ }
  const smtp:Transporter = createTransport({host:config.SMTP_HOST,port:config.SMTP_PORT,secure:config.SMTP_SECURE,
   ...(config.SMTP_USER?{auth:{user:config.SMTP_USER,pass:config.SMTP_PASSWORD}}:{})});
  return {

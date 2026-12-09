@@ -27,3 +27,26 @@ test('HTTPS mail uses a fixed endpoint, does not follow redirects, and keeps pro
   });
   await assert.rejects(() => mail.sendMail('person@example.invalid', 'Verify', 'Test'), /^Error: Email provider returned status 429$/);
 });
+
+test('Mailjet requires both API credentials but no SMTP host or port', () => {
+  assert.throws(() => parseConfig({...base, MAIL_TRANSPORT:'mailjet', MAILJET_API_KEY:'fixture-key'}), /MAILJET_API_SECRET/);
+  const cfg = parseConfig({...base, MAIL_TRANSPORT:'mailjet', MAILJET_API_KEY:'fixture-key', MAILJET_API_SECRET:'fixture-secret'});
+  assert.equal(cfg.SMTP_PORT, undefined);
+});
+
+test('Mailjet submits one HTTPS message and checks per-message acceptance', async () => {
+  const cfg = parseConfig({...base, MAIL_TRANSPORT:'mailjet', MAILJET_API_KEY:'fixture-key', MAILJET_API_SECRET:'fixture-secret'});
+  let accepted = true;
+  const mail = createMailSender(cfg, async (url, init) => {
+    assert.equal(url, 'https://api.mailjet.com/v3.1/send');
+    assert.equal(init?.redirect, 'error');
+    assert.equal(new Headers(init?.headers).get('authorization'), 'Basic ' + Buffer.from('fixture-key:fixture-secret').toString('base64'));
+    assert.deepEqual(JSON.parse(String(init?.body)), {Messages:[{
+      From:{Email:'sender@example.com',Name:'StreamHub'},To:[{Email:'person@example.invalid'}],Subject:'Verify',TextPart:'Test',
+    }]});
+    return Response.json({Messages:[{Status:accepted?'success':'error'}]});
+  });
+  await mail.sendMail('person@example.invalid','Verify','Test');
+  accepted = false;
+  await assert.rejects(() => mail.sendMail('person@example.invalid','Verify','Test'), /did not accept/);
+});

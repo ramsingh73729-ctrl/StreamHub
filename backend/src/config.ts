@@ -6,8 +6,10 @@ const envSchema = z.object({
   REDIS_URL: z.string().url(),
   APP_ORIGIN: z.string().url(),
   ACCESS_TOKEN_SECRET: z.string().min(32),
-  MAIL_TRANSPORT: z.enum(['smtp','brevo']).default('smtp'),
+  MAIL_TRANSPORT: z.enum(['smtp','brevo','mailjet']).default('smtp'),
   BREVO_API_KEY: z.string().trim().min(20).optional(),
+  MAILJET_API_KEY: z.string().trim().min(1).optional(),
+  MAILJET_API_SECRET: z.string().trim().min(1).optional(),
   SMTP_HOST: z.string().min(1).optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   SMTP_SECURE: z.enum(['true','false']).default('false').transform(x=>x==='true'),
@@ -35,6 +37,7 @@ export function parseConfig(input: NodeJS.ProcessEnv): AppConfig {
   if (!result.success) throw new Error(`Invalid configuration: ${result.error.issues.map(x=>x.path.join('.')+': '+x.message).join('; ')}`);
   const config = result.data;
   if (config.MAIL_TRANSPORT === 'brevo' && !config.BREVO_API_KEY) throw new Error('BREVO_API_KEY is required for the Brevo mail transport');
+  if (config.MAIL_TRANSPORT === 'mailjet' && (!config.MAILJET_API_KEY || !config.MAILJET_API_SECRET)) throw new Error('MAILJET_API_KEY and MAILJET_API_SECRET are required for the Mailjet transport');
   if (config.MAIL_TRANSPORT === 'smtp' && (!config.SMTP_HOST || !config.SMTP_PORT)) throw new Error('SMTP_HOST and SMTP_PORT are required for the SMTP mail transport');
   const origin = new URL(result.data.APP_ORIGIN);
   if (origin.origin !== result.data.APP_ORIGIN) throw new Error('APP_ORIGIN must be an exact origin without a path or trailing slash');
