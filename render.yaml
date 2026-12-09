@@ -25,7 +25,7 @@ services:
     rootDir: backend
     autoDeployTrigger: "off"
     buildCommand: npm ci --include=dev && npm run generate && npm run build
-    startCommand: npx --no-install prisma migrate deploy && npm start
+    startCommand: export API_ORIGIN="$RENDER_EXTERNAL_URL" && node scripts/check-private-storage.cjs && npx --no-install prisma migrate deploy && npm start
     healthCheckPath: /health/ready
     envVars:
       - key: NODE_VERSION
