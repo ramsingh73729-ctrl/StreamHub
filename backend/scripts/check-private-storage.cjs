@@ -42,16 +42,6 @@ async function main() {
     if (parts.length !== 1 || parts[0].size !== data.length || parts[0].checksumSha256 !== sha) {
       throw new Error('Provider omitted or mismatched the part checksum');
     }
-    stage = 'complete and verify the private probe object';
-    await adapter.complete(key, uploadId, parts);
-    completed = true;
-    if ((await adapter.head(key)).size !== data.length) throw new Error('Stored object length mismatch');
-    stage = 'confirm unsigned object reads are denied';
-    const unsigned = new URL(cfg.S3_PUBLIC_ENDPOINT);
-    unsigned.pathname = unsigned.pathname.replace(/\/$/, '') + '/' + cfg.S3_BUCKET + '/' + key;
-    const attempt = await fetch(unsigned, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(10000) });
-    await attempt.body?.cancel();
-    if (![401, 403, 404].includes(attempt.status)) throw new Error('Unexpected unsigned result');
     stage = 'configure exact frontend-origin CORS';
     const rule = {
       AllowedOrigins: [cfg.APP_ORIGIN], AllowedMethods: ['PUT'],
@@ -69,8 +59,11 @@ async function main() {
       && current[0].AllowedHeaders?.length === 2
       && ['content-type', 'x-amz-checksum-sha256'].every(h => current[0].AllowedHeaders.some(x => x.toLowerCase() === h))
       && current[0].ExposeHeaders?.some(x => x.toLowerCase() === 'etag');
+    const defaultRule = current?.length === 1 && current[0].AllowedOrigins?.join(',') === '*'
+      && current[0].AllowedHeaders?.join(',') === '*'
+      && [...(current[0].AllowedMethods ?? [])].sort().join(',') === 'DELETE,GET,HEAD,POST,PUT';
     if (!groupOK) {
-      if (current?.length) throw new Error('Existing CORS rules need review; not overwritten');
+      if (current?.length && !defaultRule) throw new Error('Existing CORS rules need review; not overwritten');
       await s3.send(new PutBucketCorsCommand({ Bucket: cfg.S3_BUCKET, CORSConfiguration: { CORSRules: [rule] } }));
     }
     stage = 'verify frontend PUT preflight';
@@ -83,6 +76,16 @@ async function main() {
       || !preflight.headers.get('access-control-allow-methods')?.split(',').some(x => x.trim() === 'PUT')) {
       throw new Error('Storage did not accept the exact frontend origin');
     }
+    stage = 'complete and verify the private probe object';
+    await adapter.complete(key, uploadId, parts);
+    completed = true;
+    if ((await adapter.head(key)).size !== data.length) throw new Error('Stored object length mismatch');
+    stage = 'confirm unsigned object reads are denied';
+    const unsigned = new URL(cfg.S3_PUBLIC_ENDPOINT);
+    unsigned.pathname = unsigned.pathname.replace(/\/$/, '') + '/' + cfg.S3_BUCKET + '/' + key;
+    const attempt = await fetch(unsigned, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(10000) });
+    await attempt.body?.cancel();
+    if (![401, 403, 404].includes(attempt.status)) throw new Error('Unexpected unsigned result');
     console.log('StreamHub private storage passed SHA-256, unsigned-read, and CORS checks.');
   } catch (error) {
     const code = typeof error?.$metadata?.httpStatusCode === 'number' ? ' (HTTP ' + error.$metadata.httpStatusCode + ')' : '';
