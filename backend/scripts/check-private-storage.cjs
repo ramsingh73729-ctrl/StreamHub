@@ -1,7 +1,7 @@
 'use strict';
 
 const { createHash, randomUUID } = require('node:crypto');
-const { DeleteObjectCommand, GetBucketCorsCommand, PutBucketCorsCommand, S3Client } = require('@aws-sdk/client-s3');
+const { DeleteObjectCommand, GetBucketCorsCommand, HeadBucketCommand, PutBucketCorsCommand, S3Client } = require('@aws-sdk/client-s3');
 const { parseConfig } = require('../dist/config.js');
 const { UploadStorage } = require('../dist/uploads/storage.js');
 
@@ -23,6 +23,8 @@ async function main() {
       endpoint: cfg.S3_ENDPOINT, region: cfg.S3_REGION, forcePathStyle: true, maxAttempts: 2,
       credentials: { accessKeyId: cfg.S3_ACCESS_KEY_ID, secretAccessKey: cfg.S3_SECRET_ACCESS_KEY },
     });
+    stage = 'authenticate to the dedicated private bucket';
+    await s3.send(new HeadBucketCommand({ Bucket: cfg.S3_BUCKET }));
     stage = 'start SHA-256 multipart upload';
     uploadId = await adapter.createMultipart(key, type, probe);
     stage = 'upload signed test part';
@@ -84,7 +86,13 @@ async function main() {
     console.log('StreamHub private storage passed SHA-256, unsigned-read, and CORS checks.');
   } catch (error) {
     const code = typeof error?.$metadata?.httpStatusCode === 'number' ? ' (HTTP ' + error.$metadata.httpStatusCode + ')' : '';
-    console.error('StreamHub private storage check failed at: ' + stage + code);
+    const known = new Set(['AccessDenied','Forbidden','InvalidAccessKeyId','SignatureDoesNotMatch','AuthorizationHeaderMalformed','InvalidRequest','NotImplemented','NoSuchBucket','InvalidBucketName','BadDigest','InvalidArgument','PermanentRedirect']);
+    const safeName = known.has(error?.name) ? ' ' + error.name : '';
+    const detail = typeof error?.message === 'string' ? error.message : '';
+    const hint = /scope|permission|not authorized/i.test(detail) ? ' [permissions]' :
+      /signature|signing/i.test(detail) ? ' [signature]' :
+      /not supported|unsupported/i.test(detail) ? ' [unsupported operation]' : '';
+    console.error('StreamHub private storage check failed at: ' + stage + code + safeName + hint);
     process.exitCode = 1;
   } finally {
     try {
