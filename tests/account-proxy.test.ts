@@ -44,3 +44,22 @@ test('blocks unrelated auth paths, cross-origin writes and oversized bodies', as
   assert.equal((await proxyAccount(new Request('https://preview.example/api/v1/auth/login',{method:'POST',headers:{origin:'https://preview.example'},body:'a'.repeat(17000)}), denied, 'http://localhost:3001'))?.status,413);
   assert.equal(await proxyAccount(new Request('https://aurora.example/'),denied),null);
 });
+
+test('proxy reframes a decoded response and keeps the refresh cookie', async () => {
+  const url = 'https://frontend.example.test';
+  const body = {data:{message:'If eligible, a verification email will be sent.'}};
+  const upstream = new Response(JSON.stringify(body), {
+    status:202,
+    headers:{
+      'content-type':'application/json','content-encoding':'gzip','content-length':'54',
+      'transfer-encoding':'chunked','set-cookie':'streamhub_refresh=fixture; HttpOnly; Secure',
+    }
+  });
+  const req = new Request(url + '/api/v1/auth/register', {method:'POST',headers:{origin:url},body:'{}'});
+  const result = await proxyAccount(req, async () => upstream, 'https://api.example.test');
+  assert.ok(result);
+  assert.equal(result.status, 202);
+  for (const header of ['content-encoding','content-length','transfer-encoding']) assert.equal(result.headers.get(header),null);
+  assert.match(result.headers.get('set-cookie')??'', /streamhub_refresh=fixture/);
+  assert.deepEqual(await result.json(), body);
+});

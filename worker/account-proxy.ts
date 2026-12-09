@@ -67,6 +67,11 @@ export async function proxyAccount(request: Request, send: typeof fetch = fetch,
       method: request.method, headers, body, redirect: 'manual',
     });
     const resultHeaders = new Headers(upstream.headers);
+    // Fetch may decode the upstream payload. Its transport headers no longer
+    // describe the body handed to the frontend runtime; let it frame the reply.
+    for (const key of ['content-encoding', 'content-length', 'transfer-encoding', 'connection', 'keep-alive', 'trailer', 'upgrade']) {
+      resultHeaders.delete(key);
+    }
     resultHeaders.set('cache-control', 'no-store');
     return new Response(upstream.body, { status: upstream.status, headers: resultHeaders });
   } catch {
