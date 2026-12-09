@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#11131a">
+<meta name="description" content="StreamHub — a video sharing platform preview.">
+<title>StreamHub — Watch and discover</title>
+<style>
+:root{color-scheme:dark;--bg:#11131a;--surface:#191c25;--surface2:#222631;--text:#f4f5f7;--muted:#a5adbb;--line:#303541;--accent:#8b7cff;--accent2:#37c8b0;--shadow:0 12px 40px #0005}
+:root.light{color-scheme:light;--bg:#f6f7fb;--surface:#fff;--surface2:#edf0f7;--text:#171923;--muted:#646b79;--line:#dce0e8;--accent:#6656e8;--accent2:#087f71;--shadow:0 12px 40px #25305216}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input{font:inherit}button{color:inherit;cursor:pointer}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.header{height:68px;position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:18px;padding:0 clamp(14px,3vw,42px)}
+.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;letter-spacing:-.5px;white-space:nowrap}.logo{width:34px;height:34px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:white}
+.search{display:flex;align-items:center;max-width:590px;margin:auto;flex:1;background:var(--surface);border:1px solid var(--line);border-radius:999px;overflow:hidden}.search input{min-width:0;flex:1;background:transparent;border:0;padding:11px 17px;color:var(--text);outline:none}.search button{border:0;border-left:1px solid var(--line);padding:10px 18px;background:var(--surface2)}
+.actions{display:flex;gap:8px}.icon{border:1px solid transparent;background:transparent;border-radius:12px;padding:9px 11px}.icon:hover{background:var(--surface2)}
+.layout{display:grid;grid-template-columns:218px minmax(0,1fr);max-width:1600px;margin:auto}.sidebar{position:sticky;top:68px;height:calc(100vh - 68px);padding:20px 14px;border-right:1px solid var(--line)}.side-link{display:flex;gap:12px;align-items:center;padding:11px 13px;border-radius:12px;color:var(--muted);margin:3px 0}.side-link.active,.side-link:hover{color:var(--text);background:var(--surface2)}.side-link.active{font-weight:700}.side-note{color:var(--muted);font-size:12px;padding:22px 12px}
+main{padding:24px clamp(16px,3.1vw,44px) 60px;min-width:0}.notice{display:flex;gap:12px;align-items:flex-start;background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 17%,var(--surface)),var(--surface));border:1px solid color-mix(in srgb,var(--accent) 36%,var(--line));padding:13px 16px;border-radius:14px;color:var(--muted);font-size:13px}.notice strong{color:var(--text)}h1{font-size:clamp(25px,3vw,34px);letter-spacing:-1px;margin:24px 0 3px}.subtitle{color:var(--muted);margin:0}
+.chips{display:flex;gap:9px;overflow:auto;padding:20px 0 18px;scrollbar-width:thin}.chip{white-space:nowrap;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 15px;color:var(--muted)}.chip[aria-pressed=true],.chip:hover{background:var(--text);color:var(--bg);border-color:var(--text)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 18px}.card{min-width:0}.thumb{position:relative;aspect-ratio:16/9;border-radius:17px;overflow:hidden;background:radial-gradient(circle at 70% 35%,#55dbbe66,transparent 30%),linear-gradient(135deg,#232644,#654bc0 55%,#22a995);display:grid;place-items:center}.thumb:before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,#ffffff10,transparent 45%,#0003)}.play{position:relative;width:58px;height:58px;border:1px solid #ffffff88;background:#111a;border-radius:50%;display:grid;place-items:center;backdrop-filter:blur(8px);font-size:21px}.duration{position:absolute;right:10px;bottom:9px;background:#0d0f13dc;color:white;padding:2px 7px;border-radius:6px;font-size:12px}.meta{display:flex;gap:11px;padding-top:13px}.avatar{width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:linear-gradient(140deg,#a18cff,#43cbb3);display:grid;place-items:center;color:white;font-weight:800}.title{font-weight:700;font-size:16px;line-height:1.35;margin:0 0 5px}.info{color:var(--muted);font-size:13px}.badge{display:inline-block;margin-top:7px;color:var(--accent2);font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.empty{display:none;text-align:center;color:var(--muted);padding:45px 10px}.mobile-nav{display:none}
+.overlay{position:fixed;inset:0;z-index:10;background:#000c;display:none;place-items:center;padding:18px}.overlay.open{display:grid}.dialog{width:min(900px,100%);background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:var(--shadow)}.dialog-head{display:flex;justify-content:space-between;align-items:center;padding:0 4px 10px}.dialog video{display:block;width:100%;max-height:75vh;background:#000;border-radius:12px}
+@media(max-width:1250px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.layout{grid-template-columns:78px minmax(0,1fr)}.sidebar{padding:16px 9px}.side-link{justify-content:center;font-size:0}.side-link span{font-size:19px}.side-note{display:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.header{height:58px;gap:8px;padding:0 12px}.brand{font-size:17px}.logo{width:31px;height:31px}.search{margin:0 0 0 auto;max-width:none}.search input{padding:9px 12px}.search button{padding:8px 12px}.actions .optional{display:none}.layout{display:block}.sidebar{display:none}main{padding:17px 13px 82px}.notice{font-size:12px}.chips{margin-right:-13px;padding:16px 13px}.grid{grid-template-columns:1fr;gap:23px}.thumb{border-radius:14px}.meta{padding-top:10px}.mobile-nav{position:fixed;bottom:0;left:0;right:0;z-index:4;display:flex;justify-content:space-around;background:var(--surface);border-top:1px solid var(--line);padding:8px 6px max(8px,env(safe-area-inset-bottom))}.mobile-nav a{text-align:center;color:var(--muted);font-size:11px}.mobile-nav span{display:block;font-size:18px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<header class="header">
+<a class="brand" href="./" aria-label="StreamHub home"><span class="logo" aria-hidden="true">S</span>StreamHub</a>
+<form class="search" id="searchForm" role="search"><input id="searchInput" type="search" aria-label="Search demo videos" placeholder="Search videos"><button aria-label="Search">⌕</button></form>
+<div class="actions"><button class="icon optional" id="theme" aria-label="Toggle color theme" title="Toggle theme">◐</button><button class="icon" id="signIn" aria-label="Sign in">Sign in</button></div>
+</header>
+<div class="layout">
+<aside class="sidebar" aria-label="Main navigation">
+<a class="side-link active" href="./"><span aria-hidden="true">⌂</span>Home</a><a class="side-link" href="#trending"><span aria-hidden="true">↗</span>Trending</a><a class="side-link" href="#subscriptions"><span aria-hidden="true">▣</span>Subscriptions</a><hr style="border:0;border-top:1px solid var(--line);margin:15px 6px">
+<div class="side-note">Fictional StreamHub preview. Navigation and account features are demo-only.</div>
+</aside>
+<main>
+<div class="notice"><span aria-hidden="true">ℹ</span><div><strong>Static preview hosted with GitHub Pages.</strong> Videos and interactions are demo-only. Sign-in, uploads, Studio, and backend features are unavailable on this page.</div></div>
+<h1>Discover something good</h1><p class="subtitle">A first look at StreamHub’s video experience.</p>
+<div class="chips" aria-label="Video categories"><button class="chip" aria-pressed="true" data-filter="all">All</button><button class="chip" aria-pressed="false" data-filter="music">Music</button><button class="chip" aria-pressed="false" data-filter="learning">Learning</button><button class="chip" aria-pressed="false" data-filter="gaming">Gaming</button><button class="chip" aria-pressed="false" data-filter="shorts">Shorts</button></div>
+<section class="grid" id="grid" aria-label="Fictional demo videos">
+<article class="card" data-category="learning" data-title="A small demo for StreamHub">
+<button class="thumb" id="openVideo" aria-label="Play StreamHub sample video"><span class="play" aria-hidden="true">▶</span><span class="duration">0:12</span></button>
+<div class="meta"><span class="avatar" aria-hidden="true">S</span><div><h2 class="title">A small demo for StreamHub</h2><div class="info">StreamHub Demo Channel</div><div class="info">Fictional demo content</div><span class="badge">Sample video</span></div></div>
+</article>
+</section>
+<div class="empty" id="empty">No demo videos in this category yet.</div>
+</main></div>
+<nav class="mobile-nav" aria-label="Mobile navigation"><a href="./"><span>⌂</span>Home</a><a href="#trending"><span>↗</span>Explore</a><a href="#subscriptions"><span>▣</span>Saved</a></nav>
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="dialogTitle"><div class="dialog"><div class="dialog-head"><strong id="dialogTitle">StreamHub demo clip</strong><button class="icon" id="closeVideo" aria-label="Close video">✕</button></div><video id="player" controls playsinline preload="metadata"><source src="https://raw.githubusercontent.com/ramsingh73729-ctrl/StreamHub/main/public/demo/streamhub-sample.mp4" type="video/mp4"><track kind="captions" src="https://raw.githubusercontent.com/ramsingh73729-ctrl/StreamHub/main/public/demo/streamhub-sample.en.vtt" srclang="en" label="English"></video><p class="info">This sample clip is fictional demo media; playback availability depends on GitHub’s raw asset delivery.</p></div></div>
+<script>
+const root=document.documentElement;const saved=localStorage.getItem('streamhub-pages-theme');if(saved==='light')root.classList.add('light');document.getElementById('theme').addEventListener('click',()=>{root.classList.toggle('light');localStorage.setItem('streamhub-pages-theme',root.classList.contains('light')?'light':'dark')});
+const chips=[...document.querySelectorAll('.chip')], cards=[...document.querySelectorAll('.card')], empty=document.getElementById('empty'), input=document.getElementById('searchInput');
+function filter(){const selected=document.querySelector('.chip[aria-pressed=true]').dataset.filter;const q=input.value.trim().toLowerCase();let shown=0;for(const card of cards){const match=(selected==='all'||card.dataset.category===selected)&&(!q||card.dataset.title.toLowerCase().includes(q));card.hidden=!match;if(match)shown++}empty.style.display=shown?'none':'block'}
+chips.forEach(chip=>chip.addEventListener('click',()=>{chips.forEach(item=>item.setAttribute('aria-pressed',String(item===chip)));filter()}));document.getElementById('searchForm').addEventListener('submit',e=>{e.preventDefault();filter()});input.addEventListener('input',filter);
+document.getElementById('signIn').addEventListener('click',()=>alert('Sign-in is not available in this static GitHub Pages preview.'));
+const overlay=document.getElementById('overlay'), player=document.getElementById('player'), open=document.getElementById('openVideo'), close=document.getElementById('closeVideo');
+open.addEventListener('click',async()=>{overlay.classList.add('open');try{await player.play()}catch{player.setAttribute('controls','')}close.focus()});function closeDialog(){player.pause();overlay.classList.remove('open');open.focus()}close.addEventListener('click',closeDialog);overlay.addEventListener('click',e=>{if(e.target===overlay)closeDialog()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('open'))closeDialog()});
+</script>
+</body></html>
