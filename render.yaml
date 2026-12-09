@@ -26,7 +26,7 @@ services:
     autoDeployTrigger: "off"
     buildCommand: npm ci --include=dev && npm run generate && npm run build
     startCommand: export API_ORIGIN="$RENDER_EXTERNAL_URL" && node scripts/check-private-storage.cjs && npx --no-install prisma migrate deploy && npm start
-    healthCheckPath: /health/ready
+    healthCheckPath: /api/v1/health/ready
     envVars:
       - key: NODE_VERSION
         value: "22.22.0"
