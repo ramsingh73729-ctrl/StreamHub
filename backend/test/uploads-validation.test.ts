@@ -39,3 +39,12 @@ test('part URL request requires a bounded part number and lowercase SHA-256 hex'
   rejectsBadRequest(() => validatePartRequest({ partNumber: 0, sha256: checksum }));
   rejectsBadRequest(() => validatePartRequest({ partNumber: 1, sha256: 'not-a-checksum' }));
 });
+
+test('providers may omit checksums only when configured for private object verification', () => {
+  const expected = [{partNumber:1,sha256:'a'.repeat(64)}];
+  const request = [{partNumber:1,etag:'"1"'}];
+  const part = {partNumber:1,etag:'"1"',size:12};
+  rejectsBadRequest(() => validateCompletion(12n, 12, 1, [part], request, expected));
+  assert.equal(validateCompletion(12n, 12, 1, [part], request, expected, true).length,1);
+  rejectsBadRequest(() => validateCompletion(12n, 12, 1, [{...part,checksumSha256:'wrong'}], request, expected, true));
+});

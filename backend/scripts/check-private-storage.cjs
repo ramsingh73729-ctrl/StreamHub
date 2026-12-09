@@ -39,7 +39,8 @@ async function main() {
     if (!put.ok || !put.headers.get('etag')) throw new Error('Storage did not accept the signed part');
     stage = 'verify provider returns the exact SHA-256 from ListParts';
     const parts = await adapter.listParts(key, uploadId);
-    if (parts.length !== 1 || parts[0].size !== data.length || parts[0].checksumSha256 !== sha) {
+    if (parts.length !== 1 || parts[0].size !== data.length
+        || (parts[0].checksumSha256 !== sha && !(cfg.S3_VERIFY_PARTS_FROM_OBJECT && parts[0].checksumSha256 === undefined))) {
       throw new Error('Provider omitted or mismatched the part checksum');
     }
     stage = 'configure exact frontend-origin CORS';
@@ -80,6 +81,13 @@ async function main() {
     await adapter.complete(key, uploadId, parts);
     completed = true;
     if ((await adapter.head(key)).size !== data.length) throw new Error('Stored object length mismatch');
+    if (cfg.S3_VERIFY_PARTS_FROM_OBJECT) {
+      stage = 'stream the completed private object and verify its SHA-256';
+      const fingerprint = createHash('sha256').update(data).digest('hex');
+      if (!await adapter.verifyCompletedObject(key, data.length, data.length, [{partNumber:1,sha256:fingerprint}])) {
+        throw new Error('Private object fingerprint did not match');
+      }
+    }
     stage = 'confirm unsigned object reads are denied';
     const unsigned = new URL(cfg.S3_PUBLIC_ENDPOINT);
     unsigned.pathname = unsigned.pathname.replace(/\/$/, '') + '/' + cfg.S3_BUCKET + '/' + key;

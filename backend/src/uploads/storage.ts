@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
+  GetObjectCommand,
   HeadObjectCommand,
   ListPartsCommand,
   S3Client,
@@ -13,6 +15,40 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { parseConfig } from '../config';
 
 export type StoredPart = { partNumber: number; etag: string; size: number; checksumSha256?: string };
+
+
+export type ExpectedFingerprint = { partNumber: number; sha256: string };
+
+export async function verifyStoredPartHashes(
+  byteStream: AsyncIterable<Uint8Array>, expectedSize: number, partSize: number, fingerprints: ExpectedFingerprint[],
+): Promise<boolean> {
+  if (!Number.isSafeInteger(expectedSize) || expectedSize < 1 || !Number.isSafeInteger(partSize) || partSize < 1) return false;
+  const count = Math.ceil(expectedSize / partSize);
+  const map = new Map(fingerprints.map(part => [part.partNumber, part.sha256]));
+  if (fingerprints.length !== count || map.size !== count) return false;
+  for (let i = 1; i <= count; i++) if (!/^[a-f0-9]{64}$/.test(map.get(i) ?? '')) return false;
+  let total = 0, part = 1, partRead = 0;
+  let hash = createHash('sha256');
+  for await (const chunk of byteStream) {
+    let offset = 0;
+    while (offset < chunk.length) {
+      if (total >= expectedSize) return false;
+      const partLength = Math.min(partSize, expectedSize - (part - 1) * partSize);
+      const next = Math.min(partLength - partRead, chunk.length - offset);
+      hash.update(chunk.subarray(offset, offset + next));
+      offset += next;
+      total += next;
+      partRead += next;
+      if (partRead === partLength) {
+        if (hash.digest('hex') !== map.get(part)) return false;
+        part++;
+        partRead = 0;
+        hash = createHash('sha256');
+      }
+    }
+  }
+  return total === expectedSize && part === count + 1;
+}
 
 @Injectable()
 export class UploadStorage implements OnModuleDestroy {
@@ -97,6 +133,19 @@ export class UploadStorage implements OnModuleDestroy {
     } catch (error) {
       if (error && typeof error === 'object' && 'name' in error && error.name === 'NoSuchUpload') return;
       throw error;
+    }
+  }
+
+  async verifyCompletedObject(key: string, expectedSize: number, partSize: number, fingerprints: ExpectedFingerprint[]): Promise<boolean> {
+    const result = await this.internal.send(new GetObjectCommand({ Bucket: this.config.S3_BUCKET, Key: key }), {
+      abortSignal: AbortSignal.timeout(30000),
+    });
+    if (!result.Body) return false;
+    const stream = result.Body as unknown as AsyncIterable<Uint8Array> & { destroy?: () => void };
+    try {
+      return result.ContentLength === expectedSize && await verifyStoredPartHashes(stream, expectedSize, partSize, fingerprints);
+    } finally {
+      stream.destroy?.();
     }
   }
 

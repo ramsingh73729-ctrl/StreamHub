@@ -26,6 +26,7 @@ const envSchema = z.object({
   S3_ACCESS_KEY_ID: z.string().min(1),
   S3_SECRET_ACCESS_KEY: z.string().min(16),
   S3_FORCE_PATH_STYLE: z.enum(['true','false']).default('true').transform(x=>x==='true'),
+  S3_VERIFY_PARTS_FROM_OBJECT: z.enum(['true','false']).default('false').transform(x=>x==='true'),
   UPLOAD_MAX_BYTES: z.coerce.number().int().min(1_048_576).max(5_000_000_000).default(200_000_000),
   UPLOAD_PART_SIZE: z.coerce.number().int().min(5_242_880).max(5_000_000_000).default(8_388_608),
   UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(600),
@@ -49,6 +50,7 @@ export function parseConfig(input: NodeJS.ProcessEnv): AppConfig {
     const endpoint=new URL(result.data[name]);
     if (result.data.NODE_ENV==='production' && endpoint.protocol!=='https:') throw new Error(`${name} must use HTTPS in production`);
   }
+  if (config.S3_VERIFY_PARTS_FROM_OBJECT && config.UPLOAD_MAX_BYTES > 50_000_000) throw new Error('Stored-byte verification requires UPLOAD_MAX_BYTES at or below 50 MB');
   if(result.data.UPLOAD_PART_SIZE<5_242_880)throw new Error('UPLOAD_PART_SIZE must be at least 5 MiB');
   return result.data;
 }

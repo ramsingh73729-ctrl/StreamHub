@@ -58,7 +58,7 @@ export function validatePartRequest(input: unknown): { partNumber: number; sha25
 
 export function validateCompletion(expectedSize: bigint, partSize: number, expectedPartCount: number,
   storageParts: StoredPart[], requested: Array<{ partNumber: number; etag: string }>,
-  fingerprints: Array<{ partNumber: number; sha256: string }> = []): StoredPart[] {
+  fingerprints: Array<{ partNumber: number; sha256: string }> = [], verifyObjectAfterCompletion = false): StoredPart[] {
   const expectedBytes = Number(expectedSize);
   if (!Number.isSafeInteger(expectedBytes)) throw new BadRequestException('Upload size is outside the supported range');
   if (storageParts.length !== expectedPartCount || requested.length !== expectedPartCount) throw new BadRequestException('Every upload part must be present exactly once');
@@ -71,7 +71,8 @@ export function validateCompletion(expectedSize: bigint, partSize: number, expec
     const number = index + 1;
     const expectedPartBytes = number === expectedPartCount ? expectedBytes - partSize * (expectedPartCount - 1) : partSize;
     if (!actual || actual.partNumber !== number || supplied.get(number) !== actual.etag || actual.size !== expectedPartBytes
-      || actual.checksumSha256 !== expectedChecksums.get(number)) {
+      || (actual.checksumSha256 !== expectedChecksums.get(number)
+        && !(verifyObjectAfterCompletion && actual.checksumSha256 === undefined))) {
       throw new BadRequestException('Uploaded parts do not match the expected size or storage checksums');
     }
   }
@@ -216,7 +217,7 @@ export class UploadsController {
   @ApiBody({ schema: { example: { parts: [{ partNumber: 1, etag: '"abc123"' }] } } })
   @ApiOperation({ summary: 'Reconcile multipart parts and mark the source uploaded in private quarantine' })
   async complete(@Req() req: AuthenticatedRequest, @Param('sessionId') sessionId: string, @Body() body: unknown) {
-    const { user } = await this.guard(req);
+    const { user, config } = await this.guard(req);
     const parsed = completeBody.safeParse(body);
     if (!parsed.success) throw new BadRequestException('Invalid completed parts');
     const session = await this.ownedSession(sessionId, user.id);
@@ -235,15 +236,18 @@ export class UploadsController {
       if (stored?.size === Number(session.expectedSize)) storageAlreadyCompleted = true;
       else throw new ServiceUnavailableException('Could not reconcile upload parts');
     }
+    const fingerprints = await this.resources.prisma.uploadPartFingerprint.findMany({
+      where: { uploadSessionId: session.id }, select: { partNumber: true, sha256: true },
+    });
+    let verifyObject = storageAlreadyCompleted;
     if (!storageAlreadyCompleted) {
-      const fingerprints = await this.resources.prisma.uploadPartFingerprint.findMany({
-        where: { uploadSessionId: session.id }, select: { partNumber: true, sha256: true },
-      });
-      const parts = validateCompletion(session.expectedSize, session.partSize, session.expectedPartCount, actual, parsed.data.parts, fingerprints);
+      const parts = validateCompletion(session.expectedSize, session.partSize, session.expectedPartCount, actual, parsed.data.parts, fingerprints, config.S3_VERIFY_PARTS_FROM_OBJECT);
+      verifyObject = config.S3_VERIFY_PARTS_FROM_OBJECT;
       try { await this.storage.complete(session.storageKey, session.multipartUploadId, parts); }
       catch {
         const stored = await this.headOrNull(session.storageKey);
         if (!stored || stored.size !== Number(session.expectedSize)) throw new ServiceUnavailableException('Storage could not complete this upload');
+        verifyObject = true;
       }
     }
     const stored = await this.headOrUnavailable(session.storageKey);
@@ -251,6 +255,21 @@ export class UploadsController {
       await this.resources.prisma.uploadSession.update({ where: { id: session.id }, data: { status: 'FAILED', failureCode: 'SIZE_MISMATCH' } });
       await this.resources.prisma.video.update({ where: { id: session.videoId }, data: { status: 'FAILED' } });
       throw new ConflictException('Completed object size does not match the declared size');
+    }
+    if (verifyObject) {
+      let verified: boolean;
+      try {
+        verified = await this.storage.verifyCompletedObject(session.storageKey, Number(session.expectedSize), session.partSize, fingerprints);
+      } catch {
+        throw new ServiceUnavailableException('Could not verify the private uploaded object; retry completion');
+      }
+      if (!verified) {
+        await this.resources.prisma.$transaction(async tx => {
+          const changed = await tx.uploadSession.updateMany({ where: { id: session.id, status: 'UPLOADING' }, data: { status: 'FAILED', failureCode: 'CHECKSUM_MISMATCH' } });
+          if (changed.count) await tx.video.updateMany({ where: { id: session.videoId, status: 'UPLOADING' }, data: { status: 'FAILED' } });
+        });
+        throw new ConflictException('Stored upload does not match the declared fingerprints');
+      }
     }
     await this.resources.prisma.$transaction(async tx => {
       const changed = await tx.uploadSession.updateMany({ where: { id: session.id, ownerId: user.id, status: 'UPLOADING', expiresAt: { gt: new Date() } },
