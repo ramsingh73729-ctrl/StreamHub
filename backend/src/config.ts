@@ -6,8 +6,10 @@ const envSchema = z.object({
   REDIS_URL: z.string().url(),
   APP_ORIGIN: z.string().url(),
   ACCESS_TOKEN_SECRET: z.string().min(32),
-  SMTP_HOST: z.string().min(1),
-  SMTP_PORT: z.coerce.number().int().min(1).max(65535),
+  MAIL_TRANSPORT: z.enum(['smtp','brevo']).default('smtp'),
+  BREVO_API_KEY: z.string().trim().min(20).optional(),
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   SMTP_SECURE: z.enum(['true','false']).default('false').transform(x=>x==='true'),
   SMTP_USER: z.string().default(''),
   SMTP_PASSWORD: z.string().default(''),
@@ -31,6 +33,9 @@ export type AppConfig = z.infer<typeof envSchema>;
 export function parseConfig(input: NodeJS.ProcessEnv): AppConfig {
   const result=envSchema.safeParse(input);
   if (!result.success) throw new Error(`Invalid configuration: ${result.error.issues.map(x=>x.path.join('.')+': '+x.message).join('; ')}`);
+  const config = result.data;
+  if (config.MAIL_TRANSPORT === 'brevo' && !config.BREVO_API_KEY) throw new Error('BREVO_API_KEY is required for the Brevo mail transport');
+  if (config.MAIL_TRANSPORT === 'smtp' && (!config.SMTP_HOST || !config.SMTP_PORT)) throw new Error('SMTP_HOST and SMTP_PORT are required for the SMTP mail transport');
   const origin = new URL(result.data.APP_ORIGIN);
   if (origin.origin !== result.data.APP_ORIGIN) throw new Error('APP_ORIGIN must be an exact origin without a path or trailing slash');
   if (result.data.NODE_ENV==='production' && origin.protocol!=='https:') throw new Error('Production APP_ORIGIN must use HTTPS');
