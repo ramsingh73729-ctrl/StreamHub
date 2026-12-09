@@ -43,6 +43,11 @@ const localBindingConfig = {
 export default defineConfig(async ({ command }) => {
   configureToolEnvironment(process.cwd());
 
+  // Render uses Vinext’s Node production server, not Wrangler dev.
+  if (process.env.STREAMHUB_RENDER_BUILD === "1") {
+    return { plugins: [vinext()] };
+  }
+
   // Wrangler snapshots its log path while the Cloudflare plugin is imported.
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 

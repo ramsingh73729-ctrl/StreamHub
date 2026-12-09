@@ -1,0 +1,66 @@
+# Import this Blueprint from the streamhub-phase4b-backend branch only.
+# It starts two Free web services, never a paid database or disk.
+services:
+  - type: web
+    name: streamhub-frontend
+    runtime: node
+    plan: free
+    region: singapore
+    branch: streamhub-phase4b-backend
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev && STREAMHUB_RENDER_BUILD=1 node node_modules/vinext/dist/cli.js build
+    startCommand: node node_modules/vinext/dist/cli.js start
+    healthCheckPath: /account
+    envVars:
+      - key: NODE_VERSION
+        value: "22.22.0"
+      - key: STREAMHUB_API_ORIGIN
+        sync: false
+  - type: web
+    name: streamhub-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: streamhub-phase4b-backend
+    rootDir: backend
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev && npm run generate && npm run build
+    startCommand: npx --no-install prisma migrate deploy && npm start
+    healthCheckPath: /health/ready
+    envVars:
+      - key: NODE_VERSION
+        value: "22.22.0"
+      - key: NODE_ENV
+        value: production
+      - key: MAIL_TRANSPORT
+        value: brevo
+      - key: UPLOAD_MAX_BYTES
+        value: "50000000"
+      - key: ACCESS_TOKEN_SECRET
+        generateValue: true
+      - key: APP_ORIGIN
+        sync: false
+      - key: API_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_PUBLIC_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_FORCE_PATH_STYLE
+        sync: false
